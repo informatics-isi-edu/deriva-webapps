@@ -1,3 +1,5 @@
+import { escapeHTML, sanitizeHTML } from '@isrd-isi-edu/chaise/src/utils/string-utils';
+import { isSafeNavigationURL } from '@isrd-isi-edu/deriva-webapps/src/utils/string';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const Modal = require('bootstrap').Modal;
 
@@ -118,12 +120,12 @@ export const TreeViewLegacyCode = () => {
                                   // TODO: error handling for no specimen
                                   document.getElementsByClassName('loader')[0].style.display = 'none';
                                   $('#error-message').css('display', '');
-                                  $('#alert-error-text')[0].innerHTML='There is no specimen with Specimen RID: ' + id_parameter;
+                                  $('#alert-error-text')[0].innerHTML='There is no specimen with Specimen RID: ' + escapeHTML(id_parameter);
                               } else if (filterData[0]['Species'] !== 'Mus musculus') {
                                   // TODO: error handling because only Mouse is supported
                                   document.getElementsByClassName('loader')[0].style.display = 'none';
                                   $('#error-message').css('display', '');
-                                  $('#alert-error-text')[0].innerHTML='Only specimens of species \'Mus musculus\' are supported.<br />Specimen RID: '+id_parameter+', Species: '+(filterData[0] ? filterData[0]['Species'] : 'null');
+                                  $('#alert-error-text')[0].innerHTML='Only specimens of species \'Mus musculus\' are supported.<br />Specimen RID: '+escapeHTML(id_parameter)+', Species: '+escapeHTML(filterData[0] ? filterData[0]['Species'] : 'null');
                               } else {
                                   selected_option = ERMrest.renderHandlebarsTemplate(filter.display_text, filterData[0]);
                                   // only add selected option to the list
@@ -139,7 +141,7 @@ export const TreeViewLegacyCode = () => {
                                   // We have a mouse, but there is no filter data for this specimen (stage data)
                                   if (!filterData[0].Ordinal) {
                                       $('#warning-message').css('display', '');
-                                      $('#alert-warning-text')[0].innerHTML='Developmental Stage does not exist for Specimen RID : '+id_parameter+'. Terms for all stages will be shown instead.';
+                                      $('#alert-warning-text')[0].innerHTML='Developmental Stage does not exist for Specimen RID : '+escapeHTML(id_parameter)+'. Terms for all stages will be shown instead.';
                                       if (filter.selected_filter.if_empty_id) {
                                           $el.append($('<option></option>')
                                           .attr('value', filter.extra_filter_options[0].values.id)
@@ -254,7 +256,7 @@ export const TreeViewLegacyCode = () => {
                   // $('#right').addClass('col-md-12 col-lg-12 col-sm-12 col-12');
                   var headingEl = document.getElementById('anatomyHeading');
                   headingEl.style.visibility = 'visible';
-                  $(headingEl).children('h3')[0].innerHTML = ERMrest.renderHandlebarsTemplate(treeviewConfig.title_markdown_pattern, templateParams);
+                  $(headingEl).children('h3')[0].innerHTML = sanitizeHTML(ERMrest.renderHandlebarsTemplate(treeviewConfig.title_markdown_pattern, templateParams));
               }
 
               // create and configure dropdown menu
@@ -406,7 +408,7 @@ export const TreeViewLegacyCode = () => {
               event.preventDefault();
 
               $('.modal-body > img')[0].src = image_path;
-              $('#schematic-title')[0].innerHTML = text;
+              $('#schematic-title')[0].textContent = text;
 
               const modal = new Modal('#schematic-modal');
 
@@ -681,7 +683,7 @@ export const TreeViewLegacyCode = () => {
               if (!json || json.length == 0) {
                   $('.loader')[0].style.display = 'none';
                   $('#warning-message').css('display', '');
-                  $('#alert-warning-text')[0].innerHTML='No tree data for the current Developmental Stage : '+selected_option+'.';
+                  $('#alert-warning-text')[0].innerHTML='No tree data for the current Developmental Stage : '+escapeHTML(selected_option)+'.';
                   return;
               }
 
@@ -745,6 +747,10 @@ export const TreeViewLegacyCode = () => {
                       afterIcons  = [];
 
                   templateParams.$node_id = fixedEncodeURIComponent(id);
+                  var nodeLink = ERMrest.renderHandlebarsTemplate(treeviewConfig.tree.click_event_callback, templateParams);
+                  // jstree renders the node text as HTML; escaping < and > is enough there and keeps search working for ' and &
+                  var displayText = String(text).replace(/</g, '&lt;').replace(/>/g, '&gt;'),
+                      displayId = String(id).replace(/</g, '&lt;').replace(/>/g, '&gt;');
                   var obj = {
                       parent: [],
                       children: [],
@@ -752,7 +758,7 @@ export const TreeViewLegacyCode = () => {
                       base_text: text,
                       image_path: image,
                       a_attr: {
-                          'href': ERMrest.renderHandlebarsTemplate(treeviewConfig.tree.click_event_callback, templateParams),
+                          'href': isSafeNavigationURL(nodeLink) ? nodeLink : '#',
                           'style': 'display:inline;'
                       }
                   };
@@ -782,10 +788,10 @@ export const TreeViewLegacyCode = () => {
                           afterIconsHTML += ' ' + icon;
                       });
                       obj.annotated = true;
-                      obj.text = '<span><span class=\'stop-propagation\'>'+beforeIconsHTML+'</span><span class=\'annotated display-text\'>'+text+' ('+id+') </span> <span class=\'stop-propagation\'>'+afterIconsHTML+cameraIcon+'</span></span>';
+                      obj.text = '<span><span class=\'stop-propagation\'>'+beforeIconsHTML+'</span><span class=\'annotated display-text\'>'+displayText+' ('+displayId+') </span> <span class=\'stop-propagation\'>'+afterIconsHTML+cameraIcon+'</span></span>';
                   } else {
                       obj.annotated = false;
-                      obj.text = '<span><span class=\'display-text\'>'+text+' ('+id+') </span> '+cameraIcon+'</span>'
+                      obj.text = '<span><span class=\'display-text\'>'+displayText+' ('+displayId+') </span> '+cameraIcon+'</span>'
                   }
 
                   return obj;
@@ -915,7 +921,7 @@ export const TreeViewLegacyCode = () => {
               var html = '<img src=\'' + path + '\'';
               if (hasTooltip) {
                   // tooltip is available, value will be the tooltip
-                  html += ' class=\'contains-note\' title=\''+key+': '+value+'\'';
+                  html += ' class=\'contains-note\' title=\''+escapeHTML(key)+': '+escapeHTML(value)+'\'';
               } else {
                   // there's no click event
                   html += ' class=\'no-click-events\'';
@@ -930,7 +936,8 @@ export const TreeViewLegacyCode = () => {
           }
 
           function nodeClickCallback(node) {
-              var sourceObject = '{ \'id\': \'' + node.dbxref + '\', \'name\': \'' + node.base_text + '\' }';
+              // JSON.stringify so quotes in the values (e.g. Rathke's pouch) don't break the handler
+              var sourceObject = JSON.stringify({ id: node.dbxref, name: node.base_text });
               return 'parent.setSourceForFilter(' + sourceObject + ');';
           }
 
@@ -975,9 +982,8 @@ export const TreeViewLegacyCode = () => {
                   var context=JSON.parse(ERMrest._certifyContextHeader(getHeader()))
                   // TODO: this function should be exposed as public in ermrestJS
                   templateParams.$node_id = fixedEncodeURIComponent(node.dbxref);
-                  var l = '\'' + ERMrest.renderHandlebarsTemplate(treeviewConfig.tree.click_event_callback, templateParams);
-                  const url=l+'?pcid=' + context.cid + '&ppid=' + context.pid+ '\',\'_blank\'';
-                  s['onClick'] = 'window.open(' + url + ');';
+                  const url = ERMrest.renderHandlebarsTemplate(treeviewConfig.tree.click_event_callback, templateParams) + '?pcid=' + context.cid + '&ppid=' + context.pid;
+                  if (isSafeNavigationURL(url)) s['onClick'] = 'window.open(' + JSON.stringify(url) + ', "_blank");';
               }
               // properties stored under 'original' property on jstree_node object
               var newNode = {

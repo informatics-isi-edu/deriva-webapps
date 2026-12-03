@@ -26,6 +26,7 @@ import { ChaiseAlertType } from '@isrd-isi-edu/chaise/src/providers/alerts';
 import { getConfigObject } from '@isrd-isi-edu/chaise/src/utils/config';
 import { getQueryParam, getQueryParams } from '@isrd-isi-edu/chaise/src/utils/uri-utils';
 import { flatten2DArray } from '@isrd-isi-edu/deriva-webapps/src/utils/data';
+import { sanitizeHTML } from '@isrd-isi-edu/chaise/src/utils/string-utils';
 import {
   emptyDataColArrayAlert, emptyXColArrayAlert, emptyYColArrayAlert, incompatibleColArraysAlert,
   invalidCsvAlert, invalidJsonAlert, invalidKeyAlert, invalidResponseFormatAlert,
@@ -621,7 +622,8 @@ export const useChartData = (plot: Plot) => {
     //Create a hidden div to check the width of the legend with the given font and size
     const hiddenDiv = document.createElement('div');
     hiddenDiv.id = 'hiddenDiv';
-    hiddenDiv.innerHTML = longestXTick;
+    // the tick comes from data, so sanitize it (strict level: no frames, media, or file previews)
+    hiddenDiv.innerHTML = sanitizeHTML(longestXTick);
     hiddenDiv.style.visibility = 'hidden';
     hiddenDiv.style.position = 'absolute';
     hiddenDiv.style.fontSize = '12';
@@ -629,6 +631,8 @@ export const useChartData = (plot: Plot) => {
     document.body.appendChild(hiddenDiv);
     //calculate the width of this hidden div
     const width = hiddenDiv.offsetWidth;
+    // it's only needed for the measurement (otherwise each call would leave one in the page)
+    hiddenDiv.remove();
     const plotWidth = plotAreaFraction * width;
     //no. of unique violins to be shown on plot
     const noOfViolins = uniqueX?.length;

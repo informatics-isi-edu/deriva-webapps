@@ -270,7 +270,7 @@ const MatrixApp = (): JSX.Element => {
             )}
             {subtitle && (
               <div className='matrix-subtitle'>
-                <DisplayValue addClass value={{ value: subtitle, isHTML: true }} />
+                <DisplayValue sanitize='relaxed' addClass value={{ value: subtitle, isHTML: true }} />
               </div>
             )}
           </div>
