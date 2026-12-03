@@ -377,3 +377,16 @@ export const validateGridProps = (gridConfigObject: any) => {
 export const generateUid = (scope: ControlScope, type: string, index: number) => {
   return scope + '_' + type + '_' + index;
 }
+
+/**
+ * Whether the given URL is safe to navigate to (script, data, and file schemes are not).
+ * Relative URLs are resolved against the current page.
+ * @param url the URL
+ */
+export const isSafeNavigationURL = (url: string): boolean => {
+  try {
+    return ['javascript:', 'data:', 'vbscript:', 'file:'].indexOf(new URL(url, window.location.href).protocol) === -1;
+  } catch {
+    return false;
+  }
+};
