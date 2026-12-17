@@ -17,6 +17,9 @@ import { useWindowSize } from '@isrd-isi-edu/deriva-webapps/src/hooks/window-siz
 import { SelectedRow } from '@isrd-isi-edu/chaise/src/models/recordset';
 import { Plot, plotAreaFraction } from '@isrd-isi-edu/deriva-webapps/src/models/plot';
 
+// utils
+import { isSafeNavigationURL } from '@isrd-isi-edu/deriva-webapps/src/utils/string';
+
 
 export type ChartWithEffectProps = {
   config: Plot;
@@ -122,7 +125,7 @@ const ChartWithEffect = ({ config }: ChartWithEffectProps): JSX.Element => {
       // when pointNumber does not exist we want to use the uri
       url = points[0].uri;
     }
-    if (url) {
+    if (url && isSafeNavigationURL(url)) {
       window.open(url, '_blank');
     }
   };
@@ -151,7 +154,7 @@ const ChartWithEffect = ({ config }: ChartWithEffectProps): JSX.Element => {
       url = data[0].legend_clickable_links[0];
     }
 
-    if (url) {
+    if (url && isSafeNavigationURL(url)) {
       window.open(url, '_blank');
       return !layout.disable_default_legend_click;
     }

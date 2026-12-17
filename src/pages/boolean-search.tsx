@@ -15,6 +15,7 @@ import { useBooleanData, getSourceOptions, headerInfo, getDefaultValues } from '
 
 // utilities
 import { ID_NAMES } from '@isrd-isi-edu/chaise/src/utils/constants';
+import { escapeHTML } from '@isrd-isi-edu/chaise/src/utils/string-utils';
 import { windowRef } from '@isrd-isi-edu/deriva-webapps/src/utils/window-ref';
 import { ConfigService } from '@isrd-isi-edu/chaise/src/services/config';
 import { BooleanSearchConfig } from '@isrd-isi-edu/deriva-webapps/src/models/boolean-search-config';
@@ -163,7 +164,7 @@ const BooleanSearchApp = (): JSX.Element => {
     }
 
     message += '<b>';
-    message += (param.join(', '));
+    message += param.map((p) => escapeHTML(String(p))).join(', ');
     message += '</b></li>';
     return message;
   }

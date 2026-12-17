@@ -75,7 +75,7 @@ const GridCell = ({ columnIndex, rowIndex, data, style }: GridCellProps): JSX.El
   const displayedCell = [];
 
   if (displayValue) {
-    displayedCell.push(<DisplayValue key={0} className='cell-display-value' value={displayValue} />);
+    displayedCell.push(<DisplayValue key={0} sanitize='relaxed' className='cell-display-value' value={displayValue} />);
   }
   if (Array.isArray(colors) && colors.length > 0) {
     displayedCell.push(<MemoizedColorParts key={1} colorScale={colorScale} colors={colors} />);
