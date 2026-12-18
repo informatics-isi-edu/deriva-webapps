@@ -153,47 +153,10 @@
     }
   }
 
+  // ag-grid's colors and cell borders come from the theme in audiogram-table.tsx
   .audiogram-table {
-    --ag-header-background-color: #f5f5f5;
-    --ag-odd-row-background-color: #fafafa;
-    --ag-row-hover-color: #f0f7ff;
-    --ag-font-size: 13px;
-    // Show all cell borders (vertical + horizontal) — quartz theme hides
-    // verticals by default.
-    --ag-borders: solid 1px;
-    --ag-border-color: #c0c0c0;
-    --ag-cell-horizontal-border: solid #c0c0c0;
-    --ag-row-border-style: solid;
-    --ag-row-border-width: 1px;
-    --ag-row-border-color: #c0c0c0;
-    --ag-header-column-separator-display: block;
-    --ag-header-column-separator-height: 100%;
-    --ag-header-column-separator-width: 1px;
-    --ag-header-column-separator-color: #c0c0c0;
-
-    // Center the header text + suppress the sort affordances entirely.
     .audiogram-header-centered .ag-header-cell-label {
       justify-content: center;
-    }
-    .ag-header-cell-menu-button,
-    .ag-header-icon.ag-sort-indicator-container {
-      display: none;
-    }
-
-    // Force a visible border on every single cell so it's obvious each
-    // value is a clickable input. The quartz theme variables alone don't
-    // reliably draw the verticals on all cell types.
-    .ag-cell {
-      border-right: 1px solid #c0c0c0 !important;
-      border-bottom: 1px solid #c0c0c0 !important;
-    }
-    .ag-header-cell {
-      border-right: 1px solid #c0c0c0 !important;
-    }
-    // Last column shouldn't have a right border (the table border handles it).
-    .ag-row .ag-cell:last-child,
-    .ag-header-row .ag-header-cell:last-child {
-      border-right: none !important;
     }
 
     .audiogram-table-title {
@@ -239,14 +202,6 @@
     .ag-header-cell.audiogram-col-ac-end,
     .ag-cell.audiogram-col-ac-end {
       border-right: 2px solid #555 !important;
-    }
-
-    // Single-click focus: a clean inset ring instead of the partial border the
-    // forced cell borders would otherwise leave (top/left only).
-    .ag-cell.ag-cell-focus {
-      border-top-color: #c0c0c0 !important;
-      border-left-color: #c0c0c0 !important;
-      box-shadow: inset 0 0 0 2px #7aa7ff;
     }
 
     // Cell content: the value (or an NR chip) plus the hover/focus NR toggle.
