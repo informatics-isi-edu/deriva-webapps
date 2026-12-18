@@ -14,7 +14,9 @@ make clean          # Remove build artifacts
 make distclean      # Remove build artifacts + node_modules
 ```
 
-Node >= 20, npm >= 7 required.
+`WEBAPPS_APPS` limits `dist` and `deploy` to some apps (space or comma separated, defaults to all), e.g. `make dist WEBAPPS_APPS="plot matrix"`.
+
+Node >= 22.12, npm >= 7 required.
 
 There are no automated tests, only manual test. The github e2e-test workflow is only making sure the build step goes through properly.
 

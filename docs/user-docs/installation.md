@@ -4,10 +4,7 @@
 
 Deriva webapps use [ERMrestJS](https://github.com/informatics-isi-edu/ermrestjs) and [Chaise](https://github.com/informatics-isi-edu/chaise). So before installation, make sure the dependencies are properly installed.
 
-The current implementation of each app makes different assumption about the location of Chaise/ERMrestJS. The assumptions are:
-
-- boolean-search, lineplot, treeview: Chaise and ERMrestJS are installed in the same level as deriva-webapps.
-- heatmap, plot: Chaise and ERMrestJS are installed at the root (`/chaise/` and `/ermrestjs/`)
+The apps load Chaise and ERMrestJS from the locations set by the `WEB_URL_ROOT`, `CHAISE_REL_PATH` and `ERMRESTJS_REL_PATH` variables, which default to `/chaise/` and `/ermrestjs/`. The one exception is boolean-search, which always opens its results in `/chaise/recordset/`.
 
 ## Deploying
 
@@ -43,19 +40,9 @@ The current implementation of each app makes different assumption about the loca
 
     Notes:
       - The following are alternative make targets that can be used for deployment:
-        - `deploy-w-config`: The same as `deploy` and will also copy all the configuration files.
-        - `deploy-boolean-search`: Only deploy boolean-search.
-        - `deploy-boolean-search-w-config`: Only deploy boolean-search and copy its configuration files.
-        - `deploy-heatmap`: Only deploy boolean-search and copy its configuration files.
-        - `deploy-heatmap-w-config`: Only deploy boolean-search and copy its configuration files.
-        - `deploy-lineplot`: Only deploy lineplot and copy its configuration files.
-        - `deploy-lineplot-w-config`: Only deploy lineplot and copy its configuration files.
-        - `deploy-matrix`: Only deploy matrix app and copy its configuration files.
-        - `deploy-matrix-w-config`: Only deploy matrix app and copy its configuration files.
-        - `deploy-plot`: Only deploy plot and copy its configuration files.
-        - `deploy-plot-w-config`: Only deploy plot and copy its configuration files.
-        - `deploy-treeview`: Only deploy treeview and copy its configuration files.
-        - `deploy-treeview-w-config`: Only deploy treeview and copy its configuration files.
+        - `deploy-w-config`: The same as `deploy` and will also copy the `config` folder. A missing `<app>-config.js` is first created from its sample.
+        - `deploy-<app>`: Only deploy the given app, for example `deploy-plot`.
+        - `deploy-<app>-w-config`: Only deploy the given app and copy the `config` folder.
 
       - If the given directory does not exist, it will first create it. So you may need to run `make deploy` with _super user_ privileges depending on the deployment directory you choose.
 
@@ -66,6 +53,23 @@ The current implementation of each app makes different assumption about the loca
    - [plot](plot-app.md)
    - [treeview](../../treeview/README.md)
 
+### Building and deploying only some apps
+
+By default every app is built and deployed. To build and deploy only some of them, list them in `WEBAPPS_APPS`, separated by spaces or commas. The available apps are boolean-search, heatmap, matrix, plot and treeview.
+
+```sh
+make dist WEBAPPS_APPS="plot matrix"
+make deploy WEBAPPS_APPS="plot matrix"
+sudo make root-install WEBAPPS_APPS=plot
+WEBAPPS_APPS=plot make dist          # the environment works too, but not with sudo
+```
+
+Notes:
+  - An unknown app name stops make with the list of available apps.
+  - `dist` and `deploy` need the same list. `deploy` stops before copying anything if an app in the list wasn't built.
+  - The list must include every app the server serves. Every deploy replaces the server's `bundles` folder with the one from the last build, so an app that was deployed before but is left out of the list keeps its folder but stops working. The same goes for the `deploy-<app>` targets after a new build.
+  - `sudo` resets the environment, so `WEBAPPS_APPS=plot sudo make root-install` builds and deploys every app. Pass the variable as a make argument instead, like the example above.
+  - npm still installs the dependencies of every app. The list saves build time and deploy size, not install time.
 
 ## Running
   Once deployed the apps can be found at `http://<hostname>/<webapps-folder>/<app>`, where
