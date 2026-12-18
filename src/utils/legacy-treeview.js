@@ -18,11 +18,10 @@ const fixedEncodeURIComponent = function (str) {
 
 export const TreeViewLegacyCode = () => {
   $(document).ready(function() {
-      // jstree, jquery, ermrestJS, q (promise library) each expose a module that's available in the execution environment
+      // jstree, jquery and ermrestJS each expose a module that's available in the execution environment
       // console.log(jstree);
       // console.log($);
       // console.log(ERMrest);
-      // console.log(Q);
 
       function uuid() {
           // gets a string of a deterministic length of 4
