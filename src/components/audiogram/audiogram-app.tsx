@@ -11,24 +11,18 @@ import { useLayoutEffect, type JSX } from 'react';
 import useError from '@isrd-isi-edu/chaise/src/hooks/error';
 import { useLoadAudiogram } from '@isrd-isi-edu/deriva-webapps/src/hooks/audiogram';
 
-// models
-import { AudiogramConfig } from '@isrd-isi-edu/deriva-webapps/src/models/audiogram-config';
-
 // providers
 import { useAudiogramStore } from '@isrd-isi-edu/deriva-webapps/src/providers/audiogram';
 
 // utils
 import { attachContainerHeightSensors } from '@isrd-isi-edu/chaise/src/utils/ui-utils';
 
-export type AudiogramAppProps = {
-  config: AudiogramConfig;
-};
-
-const AudiogramApp = ({ config }: AudiogramAppProps): JSX.Element => {
+/** the audiogram page: the two charts with the legend and summary between them, then the two tables */
+const AudiogramApp = (): JSX.Element => {
   const { errors } = useError();
   const isLoading = useAudiogramStore((state) => state.isLoading);
 
-  useLoadAudiogram(config);
+  useLoadAudiogram();
 
   //-------------------  effects:   --------------------//
 

@@ -81,6 +81,11 @@ const DEFAULT_COL_DEF: ColDef<TableRow> = {
   headerClass: 'audiogram-header-centered',
 };
 
+/*
+ * New row objects on every edit, and no getRowId, so ag-grid re-renders the whole (small) table.
+ * With getRowId it would only refresh cells whose value changed, and toggling no response keeps
+ * the level, so the arrow wouldn't update.
+ */
 function buildRows(thresholds: EarThresholds, frequencies: number[]): TableRow[] {
   return frequencies.map((frequency) => {
     const row: TableRow = { frequency, thresholds: {} };
@@ -163,8 +168,9 @@ const AudiogramTable = ({ ear }: AudiogramTableProps): JSX.Element => {
 
   /*
    * Toggle no response. It keeps the level, since a no-response has a real level (the highest
-   * level tested). An empty cell starts at MAX_LEVEL (Q2 in the task notes). Reads the threshold
-   * from the store at click time, so the column definitions don't change with every edit.
+   * level tested). An empty cell starts at MAX_LEVEL, the top of the chart; whether that's the
+   * right starting level is still to be confirmed with the audiologists. Reads the threshold from
+   * the store at click time, so the column definitions don't change with every edit.
    */
   const onToggleNoResponse = useCallback(
     (frequency: number, testType: TestType) => {

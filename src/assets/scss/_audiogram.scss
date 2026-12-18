@@ -1,3 +1,7 @@
+// the ear colors of the audiogram convention (red right, blue left), the same as EAR_COLORS in models/audiogram.ts
+$audiogram-right-color: #c00000;
+$audiogram-left-color: #0033cc;
+
 .audiogram-content .top-panel-container:empty {
   display: none;
 }
@@ -106,6 +110,29 @@
       width: 36px;
     }
 
+    // the symbols draw in currentColor, so each ear's column sets the color
+    .audiogram-legend-right {
+      color: $audiogram-right-color;
+    }
+
+    .audiogram-legend-left {
+      color: $audiogram-left-color;
+    }
+
+    .audiogram-legend-glyph {
+      display: inline-block;
+      min-width: 22px;
+      font-family: 'Arial Black', sans-serif;
+      font-size: 18px;
+      line-height: 1;
+      text-align: center;
+    }
+
+    .audiogram-legend-svg {
+      display: inline-block;
+      vertical-align: middle;
+    }
+
     .audiogram-legend-label {
       font-size: 13px;
       color: #333;
@@ -171,11 +198,11 @@
     }
 
     &.audiogram-table-right {
-      .audiogram-table-title { background: #c00000; }
+      .audiogram-table-title { background: $audiogram-right-color; }
     }
 
     &.audiogram-table-left {
-      .audiogram-table-title { background: #0033cc; }
+      .audiogram-table-title { background: $audiogram-left-color; }
     }
 
     // Pinned frequency column (the row axis).
@@ -185,16 +212,10 @@
       font-variant-numeric: tabular-nums;
     }
 
-    // Center the AC / BC grouped header labels. ag-grid's default "sticky label"
-    // pins the label left (flex: none), so we also make it fill the group cell.
-    // (Paired with suppressStickyLabel on the group defs.)
+    // center the Air / Bone Conduction group labels, which suppressStickyLabel on the group defs allows
     .ag-header-group-cell-label {
       justify-content: center;
       font-weight: 700;
-    }
-    .ag-header-group-cell-label.ag-sticky-label {
-      flex: 1 1 auto;
-      position: static;
     }
 
     // Vertical seam between the AC and BC column groups (all header rows + body).
@@ -225,8 +246,8 @@
       font-weight: 700;
       color: #333;
     }
-    &.audiogram-table-right .audiogram-cell-nrmark { color: #c00000; }
-    &.audiogram-table-left .audiogram-cell-nrmark { color: #0033cc; }
+    &.audiogram-table-right .audiogram-cell-nrmark { color: $audiogram-right-color; }
+    &.audiogram-table-left .audiogram-cell-nrmark { color: $audiogram-left-color; }
 
     // NR toggle: present in every editable cell, revealed on hover/focus.
     .audiogram-nr-btn {
@@ -252,6 +273,7 @@
       visibility: visible;
     }
 
+    // an active toggle, red in both tables (not an ear color)
     .audiogram-cell-inner.is-nr .audiogram-nr-btn {
       color: #c00000;
       border-color: #c00000;
@@ -310,13 +332,13 @@
       }
 
       .audiogram-summary-right {
-        color: #c00000;
+        color: $audiogram-right-color;
         font-weight: 600;
         font-variant-numeric: tabular-nums;
       }
 
       .audiogram-summary-left {
-        color: #0033cc;
+        color: $audiogram-left-color;
         font-weight: 600;
         font-variant-numeric: tabular-nums;
       }

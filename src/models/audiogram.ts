@@ -147,7 +147,10 @@ export type CaseLink = {
  * their permissions. Empty for url_pattern sources, which are read-only.
  */
 export type AudiogramReferences = {
-  /** the audiogram's thresholds in the entry/edit context. Creating goes through its contextualize.entryCreate. */
+  /**
+   * the audiogram's thresholds in the entry/edit context. Creating goes through
+   * unfilteredReference.contextualize.entryCreate, as chaise does, since this one is filtered to the audiogram.
+   */
   thresholds: Reference | null;
   /** the loaded threshold rows by RID, for updating and deleting them */
   thresholdTuples: Record<string, Tuple>;

@@ -1,136 +1,102 @@
-/**
- * Center-column symbol key. Renders straight from AUDIOGRAM_SYMBOLS (the same
- * source the chart uses), so the legend and the plot can never disagree. One
- * row per test type plus a shared "No Response" row (a down-arrow, since
- * no-response is a modifier on any symbol, not a test type of its own).
- */
-
+// hooks
 import { type JSX } from 'react';
 
+// models
 import {
-  EAR_COLORS,
   TEST_TYPES,
   TEST_TYPE_ORDER,
   type AudiogramSymbol,
 } from '@isrd-isi-edu/deriva-webapps/src/models/audiogram';
 
+/** width and height of a legend symbol, in pixels */
 const SYMBOL_SIZE = 22;
 
-/** A Unicode glyph (bone-conduction brackets, the no-response arrow) in a color. */
-function renderTextGlyph(char: string, color: string): JSX.Element {
-  return (
-    <span
-      style={{
-        fontFamily: 'Arial Black',
-        fontSize: '18px',
-        color,
-        display: 'inline-block',
-        minWidth: SYMBOL_SIZE,
-        textAlign: 'center',
-        lineHeight: 1,
-      }}
-    >
-      {char}
-    </span>
-  );
-}
-
-/** The ISO/ASHA marker shapes AUDIOGRAM_SYMBOLS actually uses, drawn as SVG. */
-function renderMarkerSVG(markerSymbol: string, color: string): JSX.Element {
+/** a Plotly marker shape the legend draws as SVG, in the cell's text color */
+const MarkerSvg = ({ markerSymbol }: { markerSymbol: string }): JSX.Element => {
   const size = SYMBOL_SIZE;
   const center = size / 2;
-  const r = center - 3;
+  const radius = center - 3;
+  const stroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 2 };
 
-  let inner: JSX.Element;
+  let shape: JSX.Element;
   switch (markerSymbol) {
     case 'circle-open':
-      inner = <circle cx={center} cy={center} r={r} fill='none' stroke={color} strokeWidth={2} />;
+      shape = <circle cx={center} cy={center} r={radius} {...stroke} />;
       break;
     case 'triangle-up-open':
-      inner = (
-        <polygon
-          points={`${center},3 ${size - 3},${size - 3} 3,${size - 3}`}
-          fill='none'
-          stroke={color}
-          strokeWidth={2}
-        />
-      );
+      shape = <polygon points={`${center},3 ${size - 3},${size - 3} 3,${size - 3}`} {...stroke} />;
       break;
     case 'square-open':
-      inner = (
-        <rect x={3} y={3} width={size - 6} height={size - 6} fill='none' stroke={color} strokeWidth={2} />
-      );
+      shape = <rect x={3} y={3} width={size - 6} height={size - 6} {...stroke} />;
       break;
-    case 'x':
     case 'x-thin':
-      inner = (
+      shape = (
         <>
-          <line x1={3} y1={3} x2={size - 3} y2={size - 3} stroke={color} strokeWidth={2} />
-          <line x1={size - 3} y1={3} x2={3} y2={size - 3} stroke={color} strokeWidth={2} />
+          <line x1={3} y1={3} x2={size - 3} y2={size - 3} {...stroke} />
+          <line x1={size - 3} y1={3} x2={3} y2={size - 3} {...stroke} />
         </>
       );
       break;
     default:
-      // Fallback dot — should not hit for the ISO/ASHA marker set.
-      inner = <circle cx={center} cy={center} r={r / 2} fill={color} stroke={color} strokeWidth={1} />;
+      // a dot for a shape the legend doesn't know. TEST_TYPES only uses the ones above.
+      shape = <circle cx={center} cy={center} r={radius / 2} fill='currentColor' />;
   }
 
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox={`0 0 ${size} ${size}`}
-      style={{ display: 'inline-block', verticalAlign: 'middle' }}
-    >
-      {inner}
+    <svg className='audiogram-legend-svg' width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+      {shape}
     </svg>
   );
-}
-
-/** Render a symbol as either its marker SVG or its Unicode glyph. */
-function renderSymbol(symbol: AudiogramSymbol, color: string): JSX.Element {
-  return symbol.mode === 'text' ? renderTextGlyph(symbol.char, color) : renderMarkerSVG(symbol.markerSymbol, color);
-}
-
-const AudiogramLegend = (): JSX.Element => {
-  return (
-    <div className='audiogram-legend-container'>
-      <table className='audiogram-legend-table'>
-        <thead>
-          <tr>
-            <th className='audiogram-legend-symbol-header'>Right</th>
-            <th></th>
-            <th className='audiogram-legend-symbol-header'>Left</th>
-          </tr>
-        </thead>
-        <tbody>
-          {TEST_TYPE_ORDER.map((t) => {
-            const { label, symbols } = TEST_TYPES[t];
-            return (
-              <tr key={t}>
-                <td className='audiogram-legend-symbol audiogram-legend-right'>
-                  {renderSymbol(symbols.right, EAR_COLORS.right)}
-                </td>
-                <td className='audiogram-legend-label'>{label}</td>
-                <td className='audiogram-legend-symbol audiogram-legend-left'>
-                  {renderSymbol(symbols.left, EAR_COLORS.left)}
-                </td>
-              </tr>
-            );
-          })}
-          <tr>
-            <td className='audiogram-legend-symbol audiogram-legend-right'>
-              {renderTextGlyph('↓', EAR_COLORS.right)}
-            </td>
-            <td className='audiogram-legend-label'>No Response</td>
-            <td className='audiogram-legend-symbol audiogram-legend-left'>
-              {renderTextGlyph('↓', EAR_COLORS.left)}
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  );
 };
+
+/** a symbol the way the chart draws it: a marker shape, or a text glyph */
+const LegendSymbol = ({ symbol }: { symbol: AudiogramSymbol }): JSX.Element => {
+  if (symbol.mode === 'text') return <span className='audiogram-legend-glyph'>{symbol.char}</span>;
+  return <MarkerSvg markerSymbol={symbol.markerSymbol} />;
+};
+
+/**
+ * The symbol key between the charts, built from TEST_TYPES like the chart, so the two can't
+ * disagree. A row per test type, plus a "No Response" row: the arrow can go with any symbol,
+ * so it isn't a test type of its own. Each ear's color comes from its column's CSS.
+ */
+const AudiogramLegend = (): JSX.Element => (
+  <div className='audiogram-legend-container'>
+    <table className='audiogram-legend-table'>
+      <thead>
+        <tr>
+          <th className='audiogram-legend-symbol-header'>Right</th>
+          <th></th>
+          <th className='audiogram-legend-symbol-header'>Left</th>
+        </tr>
+      </thead>
+      <tbody>
+        {TEST_TYPE_ORDER.map((testType) => {
+          const { label, symbols } = TEST_TYPES[testType];
+          return (
+            <tr key={testType}>
+              <td className='audiogram-legend-symbol audiogram-legend-right'>
+                <LegendSymbol symbol={symbols.right} />
+              </td>
+              <td className='audiogram-legend-label'>{label}</td>
+              <td className='audiogram-legend-symbol audiogram-legend-left'>
+                <LegendSymbol symbol={symbols.left} />
+              </td>
+            </tr>
+          );
+        })}
+        <tr>
+          <td className='audiogram-legend-symbol audiogram-legend-right'>
+            <span className='audiogram-legend-glyph'>↓</span>
+          </td>
+          <td className='audiogram-legend-label'>No Response</td>
+          <td className='audiogram-legend-symbol audiogram-legend-left'>
+            <span className='audiogram-legend-glyph'>↓</span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+);
 
 export default AudiogramLegend;

@@ -75,7 +75,7 @@ var audiogramConfigs = {
 
   /*
    * Read-only demo from a static file, with its own names and values. Serve
-   * docs/dev-docs/audiogram/sample-thresholds.json somewhere and point url_pattern at it.
+   * docs/user-docs/audiogram-sample-thresholds.json somewhere and point url_pattern at it.
    */
   'static-demo': {
     rid_pattern: 'demo',

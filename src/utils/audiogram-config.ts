@@ -1,4 +1,5 @@
 // models
+import { CustomError } from '@isrd-isi-edu/chaise/src/models/errors';
 import type { Reference } from '@isrd-isi-edu/ermrestjs/src/models/reference';
 import {
   AudiogramConfig,
@@ -9,7 +10,6 @@ import {
 } from '@isrd-isi-edu/deriva-webapps/src/models/audiogram-config';
 
 // utils
-import { CustomError } from '@isrd-isi-edu/chaise/src/models/errors';
 import { getConfigObject } from '@isrd-isi-edu/deriva-webapps/src/utils/config';
 import { windowRef } from '@isrd-isi-edu/deriva-webapps/src/utils/window-ref';
 
@@ -18,7 +18,7 @@ import { windowRef } from '@isrd-isi-edu/deriva-webapps/src/utils/window-ref';
  * invalid key, so a bad config fails on load instead of showing an empty audiogram.
  */
 export function getAudiogramConfig(): AudiogramConfig {
-  if (!windowRef.audiogramConfigs && (windowRef as any).audiogramConfig) {
+  if (!windowRef.audiogramConfigs && 'audiogramConfig' in windowRef) {
     throw new CustomError(
       'Invalid Config',
       'config/audiogram-config.js uses the old format (audiogramConfig). ' +
