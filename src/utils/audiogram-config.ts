@@ -1,8 +1,11 @@
 // models
+import type { Reference } from '@isrd-isi-edu/ermrestjs/src/models/reference';
 import {
   AudiogramConfig,
+  AudiogramRecord,
   AudiogramSource,
   AudiogramSummaryMeasure,
+  AudiogramThresholds,
 } from '@isrd-isi-edu/deriva-webapps/src/models/audiogram-config';
 
 // utils
@@ -111,5 +114,56 @@ function checkMeasure(measure: AudiogramSummaryMeasure | undefined, name: string
   }
   if (measure.no_response && !measure.no_response.left) {
     problems.push(`audiogram.summary.${name}.no_response.left`);
+  }
+}
+
+/** the threshold columns the config names */
+export function thresholdColumnNames(thresholds: AudiogramThresholds): string[] {
+  const columns = thresholds.columns;
+  return [
+    columns.ear,
+    columns.conduction,
+    columns.frequency,
+    columns.level,
+    columns.masked,
+    columns.no_response,
+  ];
+}
+
+/** the audiogram row columns the config names: the summary columns and the case column */
+export function audiogramColumnNames(record: AudiogramRecord): string[] {
+  const names: string[] = [];
+  for (const measure of Object.values(record.summary)) {
+    if (!measure) continue;
+    names.push(measure.value.right, measure.value.left);
+    if (measure.no_response) names.push(measure.no_response.right, measure.no_response.left);
+  }
+  if (record.case) names.push(record.case.column);
+  return names;
+}
+
+/** Throw when the table lacks a configured column, naming the config block and the missing columns. */
+export function checkTableColumns(reference: Reference, names: string[], block: string): void {
+  const missing = names.filter((name) => !reference.table.columns.has(name));
+  if (missing.length > 0) {
+    const table = `${reference.table.schema.name}:${reference.table.name}`;
+    throw new CustomError(
+      'Invalid Config',
+      `The ${block} table ${table} doesn't have these configured columns: ${missing.join(', ')}`,
+    );
+  }
+}
+
+/**
+ * Throw when the row lacks a configured column, for url_pattern sources, which have no table to check. A config that doesn't match the data would
+ * otherwise show an empty chart or blank summary cells without any error.
+ */
+export function checkConfiguredColumns(row: Record<string, unknown>, names: string[], block: string): void {
+  const missing = names.filter((name) => !(name in row));
+  if (missing.length > 0) {
+    throw new CustomError(
+      'Invalid Config',
+      `The ${block} rows don't have these configured columns: ${missing.join(', ')}`,
+    );
   }
 }

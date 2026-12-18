@@ -50,10 +50,13 @@ export type AudiogramThresholds = AudiogramSource & {
     conduction: { air: string; bone: string };
   };
   /** maps frequency names to hertz. without it, the number is parsed from the name ("250 Hz") */
-  frequency_vocab?: AudiogramSource & {
-    name_column: string;
-    hz_column: string;
-  };
+  frequency_vocab?: AudiogramFrequencyVocab;
+};
+
+/** the frequency vocabulary: its name column and the column with the frequency in hertz */
+export type AudiogramFrequencyVocab = AudiogramSource & {
+  name_column: string;
+  hz_column: string;
 };
 
 export type AudiogramEarColumns = { right: string; left: string };

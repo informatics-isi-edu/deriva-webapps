@@ -1,24 +1,12 @@
-/**
- * Single-ear values table built on ag-grid-community.
- *
- * Layout: rows are frequencies (one per frequency present, from the default
- * set unioned with the data), columns are the four ISO/ASHA pure-tone tests
- * grouped under Air Conduction / Bone Conduction headers, with a leading
- * pinned "Freq (Hz)" column.
- *
- * Uses `readOnlyEdit` so edits don't mutate row data — instead they fire
- * `cellEditRequest`, which we forward to AudiogramApp. AudiogramApp owns the
- * draftRows state and feeds new values back into both the table and the chart
- * for the live-preview-with-batched-save flow described in progress-02.md.
- *
- * No-response is a per-cell marker (not free text): each editable cell shows a
- * small "NR" toggle on hover/focus; clicking it flags/unflags no-response for
- * that (frequency, test) via `onCellEdit`.
- */
-
-import { useCallback, useMemo, type JSX, type MouseEvent } from 'react';
+// components
 import { AgGridReact } from 'ag-grid-react';
 import ChaiseTooltip from '@isrd-isi-edu/chaise/src/components/tooltip';
+
+// hooks
+import { useCallback, useMemo, type JSX, type MouseEvent } from 'react';
+import { useShallow } from 'zustand/react/shallow';
+
+// ag-grid
 import {
   AllCommunityModule,
   ModuleRegistry,
@@ -26,37 +14,30 @@ import {
   type ColDef,
   type ColGroupDef,
 } from 'ag-grid-community';
-
 import 'ag-grid-community/styles/ag-grid.css';
 import 'ag-grid-community/styles/ag-theme-quartz.css';
 
+// models
 import {
-  type AudiogramMeasurement,
+  MAX_LEVEL,
+  MIN_LEVEL,
+  TEST_TYPES,
+  TEST_TYPE_ORDER,
   type Ear,
+  type EarThresholds,
   type TestType,
-  TABLE_TEST_TYPES,
-  tableFrequencies,
-  testTypeGroup,
-} from '@isrd-isi-edu/deriva-webapps/src/components/audiogram/audiogram-data';
-import { getSymbol } from '@isrd-isi-edu/deriva-webapps/src/components/audiogram/audiogram-symbols';
+} from '@isrd-isi-edu/deriva-webapps/src/models/audiogram';
+
+// providers
+import { selectTableFrequencies, useAudiogramStore } from '@isrd-isi-edu/deriva-webapps/src/providers/audiogram';
+
+// utils
+import { cellKey } from '@isrd-isi-edu/deriva-webapps/src/utils/audiogram-utils';
 
 ModuleRegistry.registerModules([AllCommunityModule]);
 
-export type AudiogramCellEdit = {
-  ear: Ear;
-  testType: TestType;
-  frequency: number;
-  level: number | null;
-  noResponse: boolean;
-};
-
 type AudiogramTableProps = {
   ear: Ear;
-  measurements: AudiogramMeasurement[];
-  /** frequencies shown even without data (the config's default_frequencies) */
-  defaultFrequencies: number[];
-  editable: boolean;
-  onCellEdit: (edit: AudiogramCellEdit) => void;
 };
 
 /** One row per frequency: `frequency`, plus `<testType>` (level) and `<testType>__nr` (0|1). */
@@ -65,28 +46,16 @@ type RowShape = {
   [key: string]: number | null;
 };
 
-const MIN_LEVEL = -10;
-const MAX_LEVEL = 120;
-
 const nrField = (t: TestType) => `${t}__nr`;
 
-/**
- * Build the row data: one row per frequency (default set unioned with the
- * data), each carrying the level and no-response flag for all four tests.
- */
-function buildRows(
-  measurements: AudiogramMeasurement[],
-  ear: Ear,
-  defaultFrequencies: number[],
-): RowShape[] {
-  return tableFrequencies(measurements, defaultFrequencies).map((freq) => {
-    const row: RowShape = { frequency: freq };
-    for (const t of TABLE_TEST_TYPES) {
-      const m = measurements.find(
-        (x) => x.ear === ear && x.testType === t && x.frequency === freq,
-      );
-      row[t] = m?.level ?? null;
-      row[nrField(t)] = m?.noResponse ? 1 : 0;
+/** the row data: one row per frequency, with the level and no-response flag of each test */
+function buildRows(thresholds: EarThresholds, frequencies: number[]): RowShape[] {
+  return frequencies.map((frequency) => {
+    const row: RowShape = { frequency };
+    for (const t of TEST_TYPE_ORDER) {
+      const threshold = thresholds[cellKey(t, frequency)];
+      row[t] = threshold?.level ?? null;
+      row[nrField(t)] = threshold?.noResponse ? 1 : 0;
     }
     return row;
   });
@@ -135,37 +104,45 @@ const NrCellRenderer = (params: any): JSX.Element => {
   );
 };
 
-const AudiogramTable = ({
-  ear,
-  measurements,
-  defaultFrequencies,
-  editable,
-  onCellEdit,
-}: AudiogramTableProps): JSX.Element => {
-  const rowData = useMemo(
-    () => buildRows(measurements, ear, defaultFrequencies),
-    [measurements, ear, defaultFrequencies],
-  );
+/**
+ * One ear's thresholds as an ag-grid table: a row per frequency, and the four ISO/ASHA tests as
+ * columns under Air Conduction and Bone Conduction. `readOnlyEdit` keeps ag-grid from changing
+ * its row data: edits go to the store, which feeds the new values back to the table and the chart.
+ *
+ * No response is a per-cell flag: an editable cell shows an "NR" toggle on hover.
+ */
+const AudiogramTable = ({ ear }: AudiogramTableProps): JSX.Element => {
+  const thresholds = useAudiogramStore((state) => state.thresholds[ear]);
+  const frequencies = useAudiogramStore(useShallow(selectTableFrequencies));
+  const editable = useAudiogramStore((state) => state.editable);
+  const setThreshold = useAudiogramStore((state) => state.setThreshold);
 
-  // Toggle no-response for a cell. NR keeps the value (a no-response has a real
-  // level, the max output tested). Flagging an empty cell seeds the level at the
-  // floor as a starting point; clearing NR keeps the value as a plain threshold.
+  //-------------------  derived values:   --------------------//
+
+  const rowData = useMemo(() => buildRows(thresholds, frequencies), [thresholds, frequencies]);
+
+  //-------------------  callbacks:   --------------------//
+
+  /*
+   * Toggle no response. It keeps the level, since a no-response has a real level (the highest
+   * level tested). An empty cell starts at MAX_LEVEL (see Q2 in the task notes), and clearing
+   * no response keeps the level as a plain threshold.
+   */
   const handleToggleNr = useCallback(
     (frequency: number, testType: TestType, level: number | null, currentNr: boolean) => {
       const nextNr = !currentNr;
       const nextLevel = nextNr && level == null ? MAX_LEVEL : level;
-      onCellEdit({ ear, testType, frequency, level: nextLevel, noResponse: nextNr });
+      setThreshold(ear, testType, frequency, { level: nextLevel, noResponse: nextNr });
     },
-    [ear, onCellEdit],
+    [ear, setThreshold],
   );
 
   const columnDefs = useMemo<(ColDef<RowShape> | ColGroupDef<RowShape>)[]>(() => {
     const leafCol = (t: TestType): ColDef<RowShape> => {
-      const sym = getSymbol(ear, t);
       const isAcEnd = t === 'air_masked';
       return {
-        headerName: t.includes('unmasked') ? 'Unmasked' : 'Masked',
-        headerTooltip: sym?.label ?? t,
+        headerName: TEST_TYPES[t].masked ? 'Masked' : 'Unmasked',
+        headerTooltip: TEST_TYPES[t].label,
         field: t,
         editable,
         flex: 1,
@@ -205,16 +182,16 @@ const AudiogramTable = ({
         headerClass: 'audiogram-group-header audiogram-col-ac-end',
         // Without this, ag-grid's sticky group label pins to the left and can't center.
         suppressStickyLabel: true,
-        children: TABLE_TEST_TYPES.filter((t) => testTypeGroup(t) === 'AC').map(leafCol),
+        children: TEST_TYPE_ORDER.filter((t) => TEST_TYPES[t].conduction === 'air').map(leafCol),
       },
       {
         headerName: 'Bone Conduction',
         headerClass: 'audiogram-group-header',
         suppressStickyLabel: true,
-        children: TABLE_TEST_TYPES.filter((t) => testTypeGroup(t) === 'BC').map(leafCol),
+        children: TEST_TYPE_ORDER.filter((t) => TEST_TYPES[t].conduction === 'bone').map(leafCol),
       },
     ];
-  }, [editable, ear, handleToggleNr]);
+  }, [editable, handleToggleNr]);
 
   const onCellEditRequest = (event: CellEditRequestEvent<RowShape>) => {
     const field = event.colDef.field;
@@ -223,11 +200,8 @@ const AudiogramTable = ({
     const level = nv === '' || nv == null ? null : Number(nv);
     // Editing the number keeps the cell's no-response flag (a no-response has a
     // real level); clearing the value clears the flag too.
-    const currentNr = (event.data as any)[nrField(field as TestType)] === 1;
-    onCellEdit({
-      ear,
-      testType: field as TestType,
-      frequency: event.data.frequency,
+    const currentNr = event.data[nrField(field as TestType)] === 1;
+    setThreshold(ear, field as TestType, event.data.frequency, {
       level,
       noResponse: level == null ? false : currentNr,
     });

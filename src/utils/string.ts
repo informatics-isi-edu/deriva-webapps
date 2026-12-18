@@ -1,4 +1,5 @@
 // models
+import type { AudiogramTemplateParams } from '@isrd-isi-edu/deriva-webapps/src/models/audiogram';
 import { PlotTemplateParams } from '@isrd-isi-edu/deriva-webapps/src/models/plot';
 import { VitessceTemplateParams } from '@isrd-isi-edu/deriva-webapps/src/models/vitessce';
 import { ControlScope, defaultGridProps } from '@isrd-isi-edu/deriva-webapps/src/models/webapps-core';
@@ -159,7 +160,10 @@ export const createLinkWithContextParams = (
  * @param templateParams 
  * @returns 
  */
-export const getPatternUri = (queryPattern: string, templateParams: PlotTemplateParams | VitessceTemplateParams) => {
+export const getPatternUri = (
+  queryPattern: string,
+  templateParams: PlotTemplateParams | VitessceTemplateParams | AudiogramTemplateParams,
+) => {
   const { contextHeaderName } = ConfigService.ERMrest;
   const defaultHeaders = ConfigService.contextHeaderParams;
   const uri = ConfigService.ERMrest.renderHandlebarsTemplate(queryPattern, templateParams);

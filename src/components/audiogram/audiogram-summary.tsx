@@ -1,88 +1,107 @@
-/**
- * Compact per-ear summary card: PTA (computed from AC measurements at
- * 500/1000/2000 Hz, or the stored value when it can't be computed) plus the
- * stored summary values the config maps (SRT / Word ID / Word ID Level / UCL /
- * Tympanogram).
- *
- * Sits in the centre column between the two ear plots (see
- * .audiogram-legend-col in _audiogram.scss) so clinicians can glance at
- * both the plot and the numerical summary at once.
- *
- * Read-only mode renders the stored values as plain text; edit mode
- * renders inputs seeded from them. Persisting edits follows the same
- * save path as cell edits (future milestone).
- */
+// components
+import ChaiseTooltip from '@isrd-isi-edu/chaise/src/components/tooltip';
 
-import { useEffect, useState, type JSX } from 'react';
+// hooks
+import { type JSX } from 'react';
 
+// models
 import {
-  type AudiogramMeasurement,
-  type AudiogramSummaryValues,
+  EARS,
+  SUMMARY_MEASURES,
   type Ear,
-  computePTA,
-} from '@isrd-isi-edu/deriva-webapps/src/components/audiogram/audiogram-data';
-import { AudiogramRecord } from '@isrd-isi-edu/deriva-webapps/src/models/audiogram-config';
+  type SummaryMeasure,
+  type SummaryValue,
+} from '@isrd-isi-edu/deriva-webapps/src/models/audiogram';
 
-type AudiogramSummaryProps = {
-  measurements: AudiogramMeasurement[];
-  /** the measures the config maps to columns; only those rows are shown, PTA always is */
-  measures: AudiogramRecord['summary'] | undefined;
-  editable: boolean;
-  stored: AudiogramSummaryValues | null;
-  /** record page of the case this audiogram belongs to; no link when null */
-  caseHref: string | null;
-  /** embedded instances open the case in a new tab rather than inside the iframe */
-  openLinksInNewTab: boolean;
+// providers
+import { useAudiogramStore } from '@isrd-isi-edu/deriva-webapps/src/providers/audiogram';
+
+// utils
+import { computePTA, isEmbedded } from '@isrd-isi-edu/deriva-webapps/src/utils/audiogram-utils';
+
+/** a stored value as text: 'NR' when flagged no response, '' when there's no value */
+function displayValue(summaryValue: SummaryValue): string {
+  if (summaryValue.noResponse) return 'NR';
+  return summaryValue.value == null ? '' : String(summaryValue.value);
+}
+
+/** the PTA of an ear: computed from the thresholds, or the stored value when it can't be */
+const PtaCell = ({ ear }: { ear: Ear }): JSX.Element => {
+  // a number, so the cell only re-renders when the PTA itself changes
+  const computed = useAudiogramStore((state) => computePTA(state.thresholds[ear]));
+  const stored = useAudiogramStore((state) => state.summary.pta[ear]);
+
+  return <>{computed != null ? String(computed) : displayValue(stored)}</>;
 };
 
-type PairState = { right: string; left: string };
-const EMPTY: PairState = { right: '', left: '' };
+type SummaryCellProps = {
+  measure: SummaryMeasure;
+  ear: Ear;
+  numeric: boolean;
+  /** whether the config has a no-response column for the measure */
+  hasNoResponse: boolean;
+};
 
-const AudiogramSummary = ({
-  measurements, measures, editable, stored, caseHref, openLinksInNewTab,
-}: AudiogramSummaryProps): JSX.Element => {
-  // computed from the thresholds, the stored value only when it can't be computed
-  const pta = (ear: Ear): string => {
-    const computed = computePTA(measurements, ear);
-    if (computed != null) return String(computed);
-    return stored?.pta[ear] ?? '';
+/** one summary value: text in read-only mode, an input and its no-response toggle in edit mode */
+const SummaryCell = ({ measure, ear, numeric, hasNoResponse }: SummaryCellProps): JSX.Element => {
+  const summaryValue = useAudiogramStore((state) => state.summary[measure][ear]);
+  const editable = useAudiogramStore((state) => state.editable);
+  const setSummaryValue = useAudiogramStore((state) => state.setSummaryValue);
+
+  if (!editable) {
+    return <span>{displayValue(summaryValue)}</span>;
+  }
+
+  const onChange = (raw: string) => {
+    let value: number | string | null = raw === '' ? null : raw;
+    if (numeric && value !== null) {
+      const parsed = Number(value);
+      value = Number.isNaN(parsed) ? null : parsed;
+    }
+    setSummaryValue(measure, ear, { ...summaryValue, value });
   };
 
-  const [srt, setSrt] = useState<PairState>(EMPTY);
-  const [wordId, setWordId] = useState<PairState>(EMPTY);
-  const [wordIdLevel, setWordIdLevel] = useState<PairState>(EMPTY);
-  const [ucl, setUcl] = useState<PairState>(EMPTY);
-  const [tympanogram, setTympanogram] = useState<PairState>(EMPTY);
+  const onToggleNoResponse = () => {
+    setSummaryValue(measure, ear, { ...summaryValue, noResponse: !summaryValue.noResponse });
+  };
 
-  // (Re)seed from the stored record whenever it loads.
-  useEffect(() => {
-    if (!stored) return;
-    setSrt(stored.srt);
-    setWordId(stored.wordId);
-    setWordIdLevel(stored.wordIdLevel);
-    setUcl(stored.ucl);
-    setTympanogram(stored.tympanogram);
-  }, [stored]);
-
-  const renderRow = (label: string, state: PairState, setState: (s: PairState) => void) => (
-    <tr>
-      <td className='audiogram-summary-rowlabel'>{label}</td>
-      {(['right', 'left'] as const).map((side) => (
-        <td key={side} className={`audiogram-summary-${side}`}>
-          {editable ? (
-            <input
-              className='audiogram-summary-input'
-              type='text'
-              value={state[side]}
-              onChange={(e) => setState({ ...state, [side]: e.target.value })}
-            />
-          ) : (
-            <span>{state[side]}</span>
-          )}
-        </td>
-      ))}
-    </tr>
+  return (
+    <div className='audiogram-summary-edit'>
+      <input
+        className='audiogram-summary-input'
+        type={numeric ? 'number' : 'text'}
+        // the value itself, not a string: React then leaves input like "1.0" alone instead of rewriting it to "1"
+        value={summaryValue.value ?? ''}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {hasNoResponse && (
+        <ChaiseTooltip placement='bottom' tooltip={summaryValue.noResponse ? 'Clear no response' : 'Mark as no response'}>
+          <button
+            type='button'
+            className={`audiogram-summary-nr-btn${summaryValue.noResponse ? ' is-nr' : ''}`}
+            onClick={onToggleNoResponse}
+          >
+            NR
+          </button>
+        </ChaiseTooltip>
+      )}
+    </div>
   );
+};
+
+/**
+ * The per-ear summary card between the two charts: the PTA, the summary values the config maps
+ * to columns, and the link to the case. Each cell reads its own value from the store, so an edit
+ * only re-renders that cell.
+ */
+const AudiogramSummary = (): JSX.Element => {
+  const measures = useAudiogramStore((state) => state.config?.audiogram?.summary);
+  const caseLink = useAudiogramStore((state) => state.caseLink);
+
+  //-------------------  render logic:   --------------------//
+
+  // PTA is always shown, the other measures only when the config maps them
+  const rows = SUMMARY_MEASURES.filter(({ measure }) => measure !== 'pta' && measures?.[measure]);
 
   return (
     <div className='audiogram-summary'>
@@ -97,21 +116,34 @@ const AudiogramSummary = ({
         <tbody>
           <tr>
             <td className='audiogram-summary-rowlabel'>PTA (dB)</td>
-            <td className='audiogram-summary-right'>{pta('right')}</td>
-            <td className='audiogram-summary-left'>{pta('left')}</td>
+            {EARS.map((ear) => (
+              <td key={ear} className={`audiogram-summary-${ear}`}>
+                <PtaCell ear={ear} />
+              </td>
+            ))}
           </tr>
-          {measures?.srt && renderRow('SRT (dB)', srt, setSrt)}
-          {measures?.word_id && renderRow('Word ID (%)', wordId, setWordId)}
-          {measures?.word_id_level && renderRow('Word ID Level (dB)', wordIdLevel, setWordIdLevel)}
-          {measures?.ucl && renderRow('UCL (dB)', ucl, setUcl)}
-          {measures?.tympanogram && renderRow('Tympanogram', tympanogram, setTympanogram)}
+          {rows.map(({ measure, label, numeric }) => (
+            <tr key={measure}>
+              <td className='audiogram-summary-rowlabel'>{label}</td>
+              {EARS.map((ear) => (
+                <td key={ear} className={`audiogram-summary-${ear}`}>
+                  <SummaryCell
+                    measure={measure}
+                    ear={ear}
+                    numeric={numeric}
+                    hasNoResponse={Boolean(measures?.[measure]?.no_response)}
+                  />
+                </td>
+              ))}
+            </tr>
+          ))}
         </tbody>
       </table>
-      {caseHref && stored?.caseRid && (
+      {caseLink && (
         <div className='audiogram-summary-case'>
           Case:{' '}
-          <a href={caseHref} target={openLinksInNewTab ? '_blank' : '_self'} rel='noreferrer'>
-            {stored.caseDisplay || stored.caseRid}
+          <a href={caseLink.href} target={isEmbedded() ? '_blank' : '_self'} rel='noreferrer'>
+            {caseLink.label}
           </a>
         </div>
       )}

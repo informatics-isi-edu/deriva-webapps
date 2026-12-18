@@ -7,11 +7,12 @@
 
 import { type JSX } from 'react';
 
-import { TABLE_TEST_TYPES } from '@isrd-isi-edu/deriva-webapps/src/components/audiogram/audiogram-data';
 import {
-  getSymbol,
-  type SymbolSpec,
-} from '@isrd-isi-edu/deriva-webapps/src/components/audiogram/audiogram-symbols';
+  EAR_COLORS,
+  TEST_TYPES,
+  TEST_TYPE_ORDER,
+  type AudiogramSymbol,
+} from '@isrd-isi-edu/deriva-webapps/src/models/audiogram';
 
 const SYMBOL_SIZE = 22;
 
@@ -86,17 +87,10 @@ function renderMarkerSVG(markerSymbol: string, color: string): JSX.Element {
   );
 }
 
-/** Render a symbol spec as either its marker SVG or its Unicode glyph. */
-function renderSymbol(spec: SymbolSpec | undefined): JSX.Element | null {
-  if (!spec) return null;
-  return spec.mode === 'text'
-    ? renderTextGlyph(spec.textChar || '', spec.color)
-    : renderMarkerSVG(spec.markerSymbol || 'circle-open', spec.color);
+/** Render a symbol as either its marker SVG or its Unicode glyph. */
+function renderSymbol(symbol: AudiogramSymbol, color: string): JSX.Element {
+  return symbol.mode === 'text' ? renderTextGlyph(symbol.char, color) : renderMarkerSVG(symbol.markerSymbol, color);
 }
-
-// The no-response row reuses each ear's AC color for its down-arrow.
-const RIGHT_COLOR = getSymbol('right', 'air_unmasked')?.color ?? '#c00000';
-const LEFT_COLOR = getSymbol('left', 'air_unmasked')?.color ?? '#0033cc';
 
 const AudiogramLegend = (): JSX.Element => {
   return (
@@ -110,24 +104,27 @@ const AudiogramLegend = (): JSX.Element => {
           </tr>
         </thead>
         <tbody>
-          {TABLE_TEST_TYPES.map((t) => {
-            const right = getSymbol('right', t);
-            const left = getSymbol('left', t);
+          {TEST_TYPE_ORDER.map((t) => {
+            const { label, symbols } = TEST_TYPES[t];
             return (
               <tr key={t}>
-                <td className='audiogram-legend-symbol audiogram-legend-right'>{renderSymbol(right)}</td>
-                <td className='audiogram-legend-label'>{right?.label ?? left?.label ?? t}</td>
-                <td className='audiogram-legend-symbol audiogram-legend-left'>{renderSymbol(left)}</td>
+                <td className='audiogram-legend-symbol audiogram-legend-right'>
+                  {renderSymbol(symbols.right, EAR_COLORS.right)}
+                </td>
+                <td className='audiogram-legend-label'>{label}</td>
+                <td className='audiogram-legend-symbol audiogram-legend-left'>
+                  {renderSymbol(symbols.left, EAR_COLORS.left)}
+                </td>
               </tr>
             );
           })}
           <tr>
             <td className='audiogram-legend-symbol audiogram-legend-right'>
-              {renderTextGlyph('↓', RIGHT_COLOR)}
+              {renderTextGlyph('↓', EAR_COLORS.right)}
             </td>
             <td className='audiogram-legend-label'>No Response</td>
             <td className='audiogram-legend-symbol audiogram-legend-left'>
-              {renderTextGlyph('↓', LEFT_COLOR)}
+              {renderTextGlyph('↓', EAR_COLORS.left)}
             </td>
           </tr>
         </tbody>
