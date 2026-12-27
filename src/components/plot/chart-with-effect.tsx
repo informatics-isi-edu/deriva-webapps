@@ -1,4 +1,5 @@
-import { useCallback, useRef, useState, type JSX } from 'react';
+import { useCallback, useRef, type JSX } from 'react';
+import Plotly from 'plotly.js-cartesian-dist-min';
 
 // components
 // import Chart from '@isrd-isi-edu/deriva-webapps/src/components/plot/chart';
@@ -11,11 +12,10 @@ import UserControlsGrid from '@isrd-isi-edu/deriva-webapps/src/components/plot/u
 // hooks
 import { useChartData } from '@isrd-isi-edu/deriva-webapps/src/hooks/chart';
 import usePlot from '@isrd-isi-edu/deriva-webapps/src/hooks/plot';
-import { useWindowSize } from '@isrd-isi-edu/deriva-webapps/src/hooks/window-size';
 
 // models
 import { SelectedRow } from '@isrd-isi-edu/chaise/src/models/recordset';
-import { Plot, plotAreaFraction } from '@isrd-isi-edu/deriva-webapps/src/models/plot';
+import { Plot } from '@isrd-isi-edu/deriva-webapps/src/models/plot';
 
 // utils
 import { isSafeNavigationURL } from '@isrd-isi-edu/deriva-webapps/src/utils/string';
@@ -26,46 +26,29 @@ export type ChartWithEffectProps = {
 };
 
 const ChartWithEffect = ({ config }: ChartWithEffectProps): JSX.Element => {
-  const plotlyRef = useRef<any>(null);
-  const [parentWidth, setParentWidth] = useState(0);
-
-  const ref = useCallback((node: any) => {
-    if (node !== null) {
-      setParentWidth(node.getBoundingClientRect().width);
+  const resizeObserver = useRef<ResizeObserver | null>(null);
+  const plotlyRef = useCallback((node: HTMLDivElement | null) => {
+    resizeObserver.current?.disconnect();
+    if (!node) {
+      resizeObserver.current = null;
+      return;
     }
-  }, []);  
 
+    // The grid can finish resizing after the window resize event.
+    resizeObserver.current = new ResizeObserver(([entry]) => {
+      if (node.isConnected && entry.contentRect.width && entry.contentRect.height) {
+        Plotly.Plots.resize(node);
+      }
+    });
+    resizeObserver.current.observe(node);
+  }, []);
 
-  /**
-   * Window size of component
-   */
-  const { width = 0, height = 0 } = useWindowSize();
-
-  // set the width and height of the chart
   const { layout } = config.plotly || {};
 
-  // Add upper bounds to layout width and height for responsive
-  let minWidth = 320; // absolute min width
-  let minHeight = 600; // absolute min height
-  let maxWidth = plotAreaFraction * width; // 95% of plot container, used as max width
-  let maxHeight = 0.7 * height; // 70% of viewport, used as min height
-
-  // max width is the min of plot width or calculated max width
-  if (layout?.width && !isNaN(layout?.width as number)) {
-    minWidth = layout.width;
-    maxWidth = Math.min(layout.width, maxWidth);
-  }
-
-  // max height is the min of plot height or calculated max height
-  if (layout?.height && !isNaN(layout?.height as number)) {
-    minHeight = layout.height;
-    maxHeight = Math.min(layout.height, maxHeight);
-  }
-
-  const dynamicStyles: { width: number; height: number } = {
-    width: Math.max(minWidth, maxWidth), // set width to min of VP or given Layout
-    height: Math.max(minHeight, maxHeight), // set height to min of VP or given Layout
-  };
+  // The grid cell already accounts for the viewport and any neighbouring plots.
+  // Keep explicit pixel sizes, otherwise let the plot fill the available space.
+  const width = layout?.width && layout.width > 0 ? Number(layout.width) : '100%';
+  const height = layout?.height && layout.height > 0 ? Number(layout.height) : '100%';
 
   /**
    * Data that goes into building the chart
@@ -179,9 +162,9 @@ const ChartWithEffect = ({ config }: ChartWithEffectProps): JSX.Element => {
 
   return (
     <div className='chart-container'>
-      <div className='chart' ref={ref}>
+      <div className='chart'>
         {selectData && selectData.length > 0 ? (
-          <SelectGrid selectors={selectData} width={dynamicStyles.width} />
+          <SelectGrid selectors={selectData} width={width} />
         ) : null}
         {!selectData && userControlData && controlTemplateVariablesInitialized && Object.keys(userControlData)?.length > 0 ? (
           <UserControlsGrid
@@ -197,13 +180,9 @@ const ChartWithEffect = ({ config }: ChartWithEffectProps): JSX.Element => {
         ) : (
           <PlotlyChart
             className='plotly-chart'
-            style={{
-              width: parentWidth && parentWidth < dynamicStyles.width ? parentWidth : dynamicStyles.width,
-              height: dynamicStyles.height,
-            }}
+            style={{ width, height, maxWidth: '100%', minHeight: 0 }}
             ref={plotlyRef}
             {...parsedData}
-            useResizeHandler
           />
         )}
       </div>
