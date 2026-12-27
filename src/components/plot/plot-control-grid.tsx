@@ -39,6 +39,7 @@ const PlotControlGrid = ({
 
   const [layout, setLayout] = useState<Layouts>({});
   const [gridProps, setGridProps] = useState({});
+  const [singlePlotHeight, setSinglePlotHeight] = useState<number>();
   const [userControlsExists, setUserControlExists] = useState<boolean>(false);
   const [userControlsReady, setUserControlsReady] = useState<boolean>(false);
   const [userControls, setUserControls] = useState<UserControlConfig[]>([]);
@@ -116,6 +117,7 @@ const PlotControlGrid = ({
   useEffect(() => {
     if (!userControlsReady) return;
     let tempLayout;
+    let observer: ResizeObserver | undefined;
     // If layout is configured use the given layout
     if (config.grid_layout_config?.layouts && Object.values(config.grid_layout_config?.layouts).length > 0) {
       // Check if the layout parameter has all the necessary properties such as source_uid, h, w, x, and y. If any of these properties are missing, display a warning.
@@ -143,8 +145,14 @@ const PlotControlGrid = ({
       if (componentUids.length === 1 && plotUids.length === 1) {
         // set this flag to communicate only component in ReactGridLayout will be 1 row with rowHeight = height of gridContainer
         onlyPlot = true;
-        // update row height to the height of the container
-        if (gridContainer.current?.clientHeight) defaultGridPropsRef.current.rowHeight = gridContainer.current?.clientHeight;
+        // The grid takes a pixel row height, even when its container is sized in vh.
+        const container = gridContainer.current;
+        if (container) {
+          const updateHeight = () => setSinglePlotHeight(container.clientHeight);
+          updateHeight();
+          observer = new ResizeObserver(updateHeight);
+          observer.observe(container);
+        }
         // no padding needed when there are no other components
         defaultGridPropsRef.current.containerPadding = { lg: [0, 0], md: [0, 0], sm: [0, 0], xs: [0, 0] };
       }
@@ -166,6 +174,7 @@ const PlotControlGrid = ({
       ))
     }
     setLayout(tempLayout);
+    return () => observer?.disconnect();
   }, [userControlsReady]);
 
   // Validate (Transform the keys to the correct case, adjust the values to suit ResponsiveGridLayout) and configure the grid layout props
@@ -181,6 +190,7 @@ const PlotControlGrid = ({
           <ChaiseSpinner /> :
           <ResponsiveGridLayout className='global-grid-layout layout'
             {...defaultGridPropsRef.current}
+            rowHeight={singlePlotHeight || defaultGridProps.row_height}
             margin={globalGridMargin}
             {...gridProps}
             layouts={layout}
